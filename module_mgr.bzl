@@ -1,5 +1,6 @@
 load("//build/bazel_common_rules/dist:dist.bzl", "copy_to_dist_dir")
 load("//build/kernel/kleaf:kernel.bzl", "ddk_module")
+load("//build:somc.bzl", "KERNEL")
 
 def _create_module_conditional_src_map(conditional_srcs):
     processed_conditional_srcs = {}
@@ -47,6 +48,12 @@ def _combine_target_module_options(enabled_modules, config_options):
 
     return all_options | modules_options
 
+# The deps of a module on other modules of the registry (":%b_<name>") that
+# the target does not build are dropped: the registry lists the codecs of all
+# the machine drivers.
+def _get_enabled_module_deps(module, modules):
+    return [dep for dep in module.deps if not dep.startswith(":%b_") or dep[len(":%b_"):] in modules]
+
 def _define_target_modules(target, variant, registry, modules, product = None, config_options = []):
     dep_formatter = lambda s : s.replace("%t", target)\
                                 .replace("%v", variant)\
@@ -55,20 +62,20 @@ def _define_target_modules(target, variant, registry, modules, product = None, c
     rule_prefix = "{}_{}_{}".format(target, variant, product) if product else "{}_{}".format(target, variant)
     enabled_modules = _get_enabled_module_objs(registry, modules)
     options = _combine_target_module_options(enabled_modules, config_options)
-    headers = ["//msm-kernel:all_headers"] + registry.hdrs
+    headers = [KERNEL + ":all_headers"] + registry.hdrs
     submodule_rules = []
 
     for module in enabled_modules:
         rule_name = "{}_{}".format(rule_prefix, module.name)
         srcs = _get_module_srcs(module, options)
-        deps = headers + [dep_formatter(dep) for dep in module.deps]
+        deps = headers + [dep_formatter(dep) for dep in _get_enabled_module_deps(module, modules)]
 
         if not srcs:
             continue
 
         ddk_module(
             name = rule_name,
-            kernel_build = "//msm-kernel:{}_{}".format(target, variant),
+            kernel_build = "{}:{}_{}".format(KERNEL, target, variant),
             srcs = srcs,
             out = "{}.ko".format(module.name),
             deps = deps,
@@ -76,6 +83,14 @@ def _define_target_modules(target, variant, registry, modules, product = None, c
         )
 
         submodule_rules.append(rule_name)
+
+    # All modules of the variant, e.g. for the ext_modules of the Sony
+    # kernels (msm-kernel/somc).
+    native.filegroup(
+        name = "{}_audio".format(rule_prefix),
+        srcs = submodule_rules,
+        visibility = ["//visibility:public"],
+    )
 
     copy_to_dist_dir(
         name = "{}_modules_dist".format(rule_prefix),

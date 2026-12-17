@@ -1,10 +1,11 @@
 load(":audio_modules.bzl", "audio_modules")
 load(":module_mgr.bzl", "define_target_modules")
+load("//build:somc.bzl", "SOMC_VARIANTS")
 
 def define_pineapple():
     define_target_modules(
         target = "pineapple",
-        variants = ["consolidate", "gki", "perf"],
+        variants = ["consolidate", "gki", "perf"] + [v for (t, v) in SOMC_VARIANTS if t == "pineapple"],
         registry = audio_modules,
         modules = [
             "q6_dlkm",
@@ -54,5 +55,5 @@ def define_pineapple():
             "CONFIG_SND_SOC_WCD9XXX_V2",
             "CONFIG_SND_SOC_WCD_MBHC_ADC",
             "CONFIG_MSM_EXT_DISPLAY",
-        ]
+        ],
     )

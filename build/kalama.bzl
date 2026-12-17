@@ -1,10 +1,11 @@
 load(":audio_modules.bzl", "audio_modules")
 load(":module_mgr.bzl", "define_target_modules")
+load("//build:somc.bzl", "SOMC_VARIANTS")
 
 def define_kalama():
     define_target_modules(
         target = "kalama",
-        variants = ["consolidate", "gki"],
+        variants = ["consolidate", "gki"] + [v for (t, v) in SOMC_VARIANTS if t == "kalama"],
         registry = audio_modules,
         modules = [
             "q6_dlkm",
@@ -37,7 +38,10 @@ def define_kalama():
             "wsa883x_dlkm",
             "wsa884x_dlkm",
             "wcd938x_dlkm",
-            "wcd938x_slave_dlkm"
+            "wcd938x_slave_dlkm",
+            "cs35l45_dlkm",
+            "cs40l2x_haptics_dlkm",
+            "cs40l2x_dlkm",
         ],
         config_options = [
             "CONFIG_SND_SOC_KALAMA",
@@ -52,5 +56,6 @@ def define_kalama():
             "CONFIG_SND_SOC_WCD9XXX_V2",
             "CONFIG_SND_SOC_WCD_MBHC_ADC",
             "CONFIG_MSM_EXT_DISPLAY",
-        ]
+            "CONFIG_SND_SOC_CS35L45_I2C",
+        ],
     )
